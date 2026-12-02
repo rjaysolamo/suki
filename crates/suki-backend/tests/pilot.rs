@@ -2448,6 +2448,14 @@ async fn marketplace_workflow(
         json!({"reference":reference,"amount_centavos":58500}),
     )
     .await;
+    let customer_detail = ok(app, "GET", &direct, customer, Value::Null).await;
+    assert_eq!(customer_detail["payments"].as_array().map(Vec::len), Some(1));
+    for private_field in ["reference", "reference_hash", "verified_by"] {
+        assert!(
+            customer_detail["payments"][0].get(private_field).is_none(),
+            "customer order details must not expose {private_field}",
+        );
+    }
     let queue = ok(
         app,
         "GET",

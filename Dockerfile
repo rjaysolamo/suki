@@ -12,9 +12,11 @@ RUN cargo build --release --locked -p suki-backend
 FROM debian:bookworm-slim
 
 RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
     apt-get install -y --no-install-recommends \
         ca-certificates \
         libssl3 && \
+    apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
     mkdir -p /app && \
     chown 10001:10001 /app

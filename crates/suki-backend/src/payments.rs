@@ -7,7 +7,7 @@ pub async fn for_order(
     u: User,
     Path(oid): Path<String>,
 ) -> Result<Json<Vec<Payment>>> {
-    u.require(&["admin", "courier"])?;
+    u.require(&["admin"])?
     orders::access(&s, &u, &oid).await?;
     let payments = sqlx::query_as(
         "SELECT * FROM payments WHERE order_id=? AND status='under_verification' ORDER BY created_at",
@@ -101,7 +101,7 @@ pub async fn verify(
     Path(pid): Path<String>,
     Json(v): Json<Verification>,
 ) -> Result<Json<StatusResult>> {
-    u.require(&["admin", "courier"])?;
+    u.require(&["admin"])?
     let oid: String = sqlx::query_scalar("SELECT order_id FROM payments WHERE id=?")
         .bind(&pid)
         .fetch_optional(&s.db)

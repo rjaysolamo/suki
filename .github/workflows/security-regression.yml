@@ -32,7 +32,7 @@ jobs:
       - name: Build backend image
         run: docker build --pull --tag suki-backend:security-scan .
       - name: Scan repository configuration and dependencies
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -42,7 +42,7 @@ jobs:
           ignore-unfixed: true
           severity: HIGH,CRITICAL
       - name: Scan backend container image
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: suki-backend:security-scan

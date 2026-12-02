@@ -36,6 +36,13 @@ Use `docker-compose.production.yml` only after setting the values in `.env.produ
    openssl rand -hex 32 > .secrets/integrity_key
    openssl rand -hex 32 > .secrets/data_encryption_key
    openssl rand -hex 32 > .secrets/session_signing_key
+   chmod 0600 .secrets/*
+
+   # Create these three files using the credentials from the provider consoles.
+   # Do not paste provider credentials into shell history or commit them.
+   install -m 0600 /dev/null .secrets/google_maps_api_key
+   install -m 0600 /dev/null .secrets/r2_access_key_id
+   install -m 0600 /dev/null .secrets/r2_secret_access_key
    ```
 
 2. Edit `.env.production`:
@@ -43,7 +50,9 @@ Use `docker-compose.production.yml` only after setting the values in `.env.produ
    - Replace `MARIADB_IMAGE` with an approved MariaDB 11.8 image digest.
    - Set `APP_ORIGIN` to the exact public HTTPS origin, without a trailing slash or path.
    - Set `ADMIN_EMAILS` to the intended comma-separated administrator allowlist.
+   - Set the R2 account ID, public bucket, private bucket, and HTTPS media origin.
    - Confirm every secret-file path points to the file created above.
+   - Add the Google Routes API key and R2 credentials to their secret files using a secure editor.
 
 3. Validate the rendered Compose configuration and start the stack:
 
@@ -92,7 +101,7 @@ The Compose template mounts the database password, database URL, integrity key, 
 
 Keep independent, access-controlled recovery copies of the three application keys. A lost integrity or encryption key can make existing protected records unverifiable or unreadable; replacing a key is not a routine redeployment. Restrict access to the host secret files and ensure they are included in the separately controlled key-recovery procedure.
 
-Optional integrations also contain credentials. If Google Routes or R2 is enabled, mount its credentials using the deployment platform's secret facility and set the corresponding supported `GOOGLE_MAPS_API_KEY_FILE`, `R2_ACCESS_KEY_ID_FILE`, and `R2_SECRET_ACCESS_KEY_FILE` variables. Supply the non-secret R2 account, bucket, and public-domain settings separately. The private R2 bucket must remain private and must not have a public custom domain.
+The production Compose template requires the Google Routes key and R2 credentials as mounted secrets. Supply the non-secret R2 account ID, public bucket, private bucket, and HTTPS public-domain settings separately. The private R2 bucket must remain private and must not have a public custom domain. Restrict the Google key to the Routes API and the intended deployment egress identity.
 
 ### Database privileges and migration constraint
 

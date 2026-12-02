@@ -43,6 +43,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
         run: rustup show
+      - name: Regenerate lockfile after dependency feature changes
+        run: cargo check --workspace
+      - name: Upload regenerated lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 1
       - name: Required check — formatting
         run: cargo fmt --all -- --check
       - name: Required check — workspace compilation

@@ -34,7 +34,7 @@ jobs:
           SUKI_INTEGRITY_KEY_FILE="$secret_dir/integrity_key" \
           DATA_ENCRYPTION_KEY_FILE="$secret_dir/data_encryption_key" \
           SESSION_SIGNING_KEY_FILE="$secret_dir/session_signing_key" \
-            docker/entrypoint.sh sh -c 'test "$DATABASE_URL" = "mysql://suki:test@database:3306/suki" && test "$SUKI_INTEGRITY_KEY" = "integrity-test-key" && test "$DATA_ENCRYPTION_KEY" = "encryption-test-key" && test "$SESSION_SIGNING_KEY" = "session-test-key"'
+            sh docker/entrypoint.sh sh -c 'test "$DATABASE_URL" = "mysql://suki:test@database:3306/suki" && test "$SUKI_INTEGRITY_KEY" = "integrity-test-key" && test "$DATA_ENCRYPTION_KEY" = "encryption-test-key" && test "$SESSION_SIGNING_KEY" = "session-test-key"'
 
       - name: Validate production Compose configuration
         shell: bash

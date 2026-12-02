@@ -74,9 +74,9 @@ services:
 
 secrets:
   database_password:
-    file: ${SUKI_DB_PASSWORD_FILE:?Set path to the MariaDB application password file}
+    file: ${SUKI_DB_PASSWORD_FILE:?Configure the database credential file path}
   database_root_password:
-    file: ${SUKI_DB_ROOT_PASSWORD_FILE:?Set path to the MariaDB root password file}
+    file: ${SUKI_DB_ROOT_PASSWORD_FILE:?Configure the database administrator credential file path}
   database_url:
     file: ${SUKI_DATABASE_URL_FILE:?Set path to the application DATABASE_URL secret file}
   integrity_key:

@@ -20,6 +20,29 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Validate production Compose configuration
+        shell: bash
+        run: |
+          secret_dir="$(mktemp -d)"
+          trap 'rm -rf "$secret_dir"' EXIT
+          for name in database_password database_root_password database_url integrity_key data_encryption_key session_signing_key google_maps_api_key r2_access_key_id r2_secret_access_key; do
+            : > "$secret_dir/$name"
+          done
+          export SUKI_IMAGE="ghcr.io/example/suki@sha256:$(printf '0%.0s' {1..64})"
+          export MARIADB_IMAGE="mariadb:11.8@sha256:$(printf '0%.0s' {1..64})"
+          export APP_ORIGIN="https://api.example.com"
+          export ADMIN_EMAILS="admin@example.com"
+          export SUKI_DB_PASSWORD_FILE="$secret_dir/database_password"
+          export SUKI_DB_ROOT_PASSWORD_FILE="$secret_dir/database_root_password"
+          export SUKI_DATABASE_URL_FILE="$secret_dir/database_url"
+          export SUKI_INTEGRITY_KEY_FILE="$secret_dir/integrity_key"
+          export SUKI_DATA_ENCRYPTION_KEY_FILE="$secret_dir/data_encryption_key"
+          export SUKI_SESSION_SIGNING_KEY_FILE="$secret_dir/session_signing_key"
+          export SUKI_GOOGLE_MAPS_API_KEY_FILE="$secret_dir/google_maps_api_key"
+          export SUKI_R2_ACCESS_KEY_ID_FILE="$secret_dir/r2_access_key_id"
+          export SUKI_R2_SECRET_ACCESS_KEY_FILE="$secret_dir/r2_secret_access_key"
+          docker compose --env-file .env.production.example -f docker-compose.production.yml config --quiet
+
       - name: Build backend image for scanning
         uses: docker/build-push-action@v7
         with:

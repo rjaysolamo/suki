@@ -15,11 +15,15 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         ca-certificates \
         libssl3 && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    mkdir -p /app && \
+    chown 10001:10001 /app
 
 WORKDIR /app
 
-COPY --from=builder /app/target/release/suki-api /app/suki-api
+COPY --from=builder --chown=10001:10001 /app/target/release/suki-api /app/suki-api
+
+USER 10001:10001
 
 EXPOSE 8080
 

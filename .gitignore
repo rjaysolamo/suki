@@ -1,4 +1,6 @@
 /target/
 .env*
 !crates/suki-backend/.env.example
+!.env.production.example
+.secrets/
 /crates/suki-mobile/.gradle/

@@ -43,7 +43,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
         run: rustup show
-      - name: Regenerate lockfile after dependency feature changes
+      - name: Update vulnerable transitive dependencies
+        run: |
+          cargo update -p sqlx --precise 0.9.1
+          cargo update -p cookie --precise 0.18.3
+          cargo update -p url --precise 2.5.9
+          cargo update -p libsqlite3-sys --precise 0.39.0
+      - name: Regenerate lockfile after dependency updates
         run: cargo check --workspace
       - name: Upload regenerated lockfile for review
         uses: actions/upload-artifact@v4

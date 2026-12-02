@@ -1,6 +1,6 @@
 services:
   database:
-    image: mariadb:11.8
+    image: ${MARIADB_IMAGE:?Set MARIADB_IMAGE to an approved MariaDB 11.8 image digest}
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: suki

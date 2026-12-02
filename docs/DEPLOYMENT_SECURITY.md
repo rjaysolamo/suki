@@ -36,7 +36,7 @@ Use `docker-compose.production.yml` only after setting the values in `.env.produ
    openssl rand -hex 32 > .secrets/integrity_key
    openssl rand -hex 32 > .secrets/data_encryption_key
    openssl rand -hex 32 > .secrets/session_signing_key
-   chmod 0600 .secrets/*
+   chmod 0444 .secrets/*
 
    # Create these three files using the credentials from the provider consoles.
    # Do not paste provider credentials into shell history or commit them.
@@ -68,7 +68,7 @@ Use `docker-compose.production.yml` only after setting the values in `.env.produ
    curl --fail --silent https://YOUR_API_HOST/api/health
    ```
 
-Do not commit `.env.production`, `.secrets/`, secret values, or production database dumps. The Docker build context excludes environment files, key files, and backup directories; keep secrets outside the repository regardless.
+Do not commit `.env.production`, `.secrets/`, secret values, or production database dumps. The `.secrets/` directory is created with mode `0700`; its files are mode `0444` so the non-root container UID can read Compose's file-backed secret mounts. On standalone Docker Compose these local secrets are read-only bind mounts, not Swarm-managed encrypted secrets. Keep the parent directory restricted to the deployment account, protect the host and its backups, and prefer an orchestrator-managed secret store where available. The Docker build context excludes environment files, key files, and backup directories; keep secrets outside the repository regardless.
 
 ### Network boundaries
 

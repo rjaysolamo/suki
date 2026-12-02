@@ -8,7 +8,7 @@ use suki_shared::{
     auth::{Account, Role},
     crypto::{IntegrityReport, SnapshotVerification, gcash_reference_hash},
     orders::{Assignment, Item, OrderDetail, Purchase, Reconciliation, Status},
-    payments::{CashCollection, Payment, RefundReference, Verification},
+    payments::{CashCollection, Payment, PaymentSummary, RefundReference, Verification},
     pricing::peso,
 };
 
@@ -301,29 +301,32 @@ fn ManageUser(account: Account, onsaved: EventHandler<()>) -> Element {
 }
 
 #[component]
-fn StaffPayments(order_id: String, onsaved: EventHandler<()>) -> Element {
+fn StaffPayments(order_id: String) -> Element {
     let api = use_context::<Api>();
     let path = format!("/orders/{order_id}/payments");
     let mut payments = use_resource(move || {
         let api = api.clone();
         let path = path.clone();
-        async move { api.get::<Vec<Payment>>(&path).await }
+        async move { api.get::<Vec<PaymentSummary>>(&path).await }
     });
     rsx! {
         match &*payments.read() {
             Some(Ok(rows)) => rsx! {
                 for payment in rows.iter() {
-                    VerifyPayment { key: "{payment.id}", payment: payment.clone(), onsaved }
+                    article { key: "{payment.id}", class: "line",
+                        p { "GCash payment · {payment.status}" }
+                        p { "Claimed amount: {peso(payment.claimed_amount_centavos)}" }
+                    }
                 }
                 if rows.is_empty() {
-                    p { "No payments are waiting for verification." }
+                    p { "No payment is awaiting verification." }
                 }
             },
             Some(Err(_)) => rsx! {
-                p { role: "alert", "Unable to load payment verification details." }
+                p { role: "alert", "Unable to load payment status." }
                 button { onclick: move |_| payments.restart(), "Retry" }
             },
-            None => rsx! { p { "Loading payment verification details…" } }
+            None => rsx! { p { "Loading payment status…" } }
         }
     }
 }
@@ -488,7 +491,7 @@ pub fn StaffOrder(
                 if let Some(number) = &data.order.gcash_number {
                     p { "Verify the transfer against the vendor's GCash number: " strong { "{number}" } }
                 }
-                StaffPayments { order_id: data.order.id.clone(), onsaved: refresh.clone() }
+                StaffPayments { order_id: data.order.id.clone() }
             }
             if assigned || admin {
                 if let Some((status, title)) = next {

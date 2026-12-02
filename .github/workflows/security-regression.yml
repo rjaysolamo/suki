@@ -1,0 +1,105 @@
+name: Security regression and readiness
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Rust dependency vulnerability audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        run: rustup show
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit locked dependencies
+        run: cargo audit --deny warnings
+
+  repository-and-container-scan:
+    name: Repository and Docker security scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build --pull --tag suki-backend:security-scan .
+      - name: Scan repository configuration and dependencies
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Scan backend container image
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: image
+          image-ref: suki-backend:security-scan
+          scanners: vuln,misconfig
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+  backup-restore-integration:
+    name: MariaDB backup and restore integration
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: runner-root
+          MARIADB_DATABASE: suki_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install MariaDB client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends mariadb-client gzip
+      - name: Create isolated backup fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          cnf="$RUNNER_TEMP/suki-mariadb.cnf"
+          printf '[client]\nhost=127.0.0.1\nport=3306\nuser=root\npassword=runner-root\n' > "$cnf"
+          chmod 0600 "$cnf"
+          echo "MYSQL_CNF=$cnf" >> "$GITHUB_ENV"
+          mariadb --defaults-extra-file="$cnf" suki_test -e "
+            CREATE TABLE backup_fixture (
+              id BIGINT PRIMARY KEY,
+              marker VARCHAR(64) NOT NULL
+            );
+            INSERT INTO backup_fixture (id, marker) VALUES (1, 'synthetic-backup-restore');
+          "
+      - name: Create and validate backup
+        run: |
+          MYSQL_CNF="$MYSQL_CNF" \
+          DATABASE_NAME=suki_test \
+            bash crates/suki-backend/scripts/backup.sh "$RUNNER_TEMP/suki.sql.gz"
+      - name: Restore into a separate empty database
+        run: |
+          mariadb --defaults-extra-file="$MYSQL_CNF" -e 'CREATE DATABASE suki_restore'
+          MYSQL_CNF="$MYSQL_CNF" \
+          RESTORE_DATABASE=suki_restore \
+            bash crates/suki-backend/scripts/restore-test.sh "$RUNNER_TEMP/suki.sql.gz"
+      - name: Verify restored synthetic record
+        run: |
+          restored="$(mariadb --defaults-extra-file="$MYSQL_CNF" --batch --skip-column-names suki_restore -e 'SELECT CONCAT(id, ":", marker) FROM backup_fixture WHERE id=1')"
+          test "$restored" = "1:synthetic-backup-restore"

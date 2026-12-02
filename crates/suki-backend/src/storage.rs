@@ -138,6 +138,26 @@ impl R2 {
         })
     }
 
+    /// Configure a distinct private bucket for customer photos and order evidence.
+    /// The bucket is never exposed through the public media URL.
+    pub fn with_private_bucket(
+        mut self,
+        bucket: &str,
+    ) -> std::result::Result<Self, &'static str> {
+        if bucket.is_empty()
+            || !bucket
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.')
+        {
+            return Err("Invalid private R2 bucket name");
+        }
+        if bucket == self.bucket {
+            return Err("Private R2 bucket must differ from the public bucket");
+        }
+        self.private_bucket = Some(bucket.to_owned());
+        Ok(self)
+    }
+
     pub fn has_private_bucket(&self) -> bool {
         self.private_bucket.is_some()
     }

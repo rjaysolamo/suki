@@ -51,6 +51,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Required check — workspace tests
         run: cargo test --workspace --locked
+      - name: Required check — MariaDB authorization, payment, session and media regression
+        run: cargo test -p suki-backend --test pilot --locked -- --ignored --test-threads=1
 
   native:
     name: ${{ matrix.platform }} build

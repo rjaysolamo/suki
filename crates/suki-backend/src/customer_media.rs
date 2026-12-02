@@ -203,7 +203,7 @@ pub async fn product_request_photo(
     .await?
     .ok_or(ApiError(StatusCode::NOT_FOUND, "Photo not found".into()))?;
     let bytes = private_storage(&s)?.get_private(&key).await?;
-    Ok(([(header::CONTENT_TYPE, "image/jpeg")], bytes))
+    Ok(([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, no-store")], bytes))
 }
 
 pub async fn upload_order_evidence(
@@ -328,5 +328,5 @@ pub async fn order_evidence_photo(
             .await?
             .ok_or(ApiError(StatusCode::NOT_FOUND, "Photo not found".into()))?;
     let bytes = private_storage(&s)?.get_private(&key).await?;
-    Ok(([(header::CONTENT_TYPE, "image/jpeg")], bytes))
+    Ok(([(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, no-store")], bytes))
 }

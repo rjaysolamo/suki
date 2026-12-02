@@ -6,7 +6,7 @@ pub async fn for_order(
     State(s): State<App>,
     u: User,
     Path(oid): Path<String>,
-) -> Result<Json<Vec<Payment>>> {
+) -> Result<Json<Vec<PaymentSummary>>> {
     u.require(&["admin", "courier"])?;
     orders::access(&s, &u, &oid).await?;
     let payments: Vec<PaymentSummary> = sqlx::query_as(

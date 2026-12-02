@@ -20,6 +20,22 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Validate secret entrypoint
+        shell: bash
+        run: |
+          sh -n docker/entrypoint.sh
+          secret_dir="$(mktemp -d)"
+          trap 'rm -rf "$secret_dir"' EXIT
+          printf '%s' 'mysql://suki:test@database:3306/suki' > "$secret_dir/database_url"
+          printf '%s' 'integrity-test-key' > "$secret_dir/integrity_key"
+          printf '%s' 'encryption-test-key' > "$secret_dir/data_encryption_key"
+          printf '%s' 'session-test-key' > "$secret_dir/session_signing_key"
+          DATABASE_URL_FILE="$secret_dir/database_url" \
+          SUKI_INTEGRITY_KEY_FILE="$secret_dir/integrity_key" \
+          DATA_ENCRYPTION_KEY_FILE="$secret_dir/data_encryption_key" \
+          SESSION_SIGNING_KEY_FILE="$secret_dir/session_signing_key" \
+            docker/entrypoint.sh sh -c 'test "$DATABASE_URL" = "mysql://suki:test@database:3306/suki" && test "$SUKI_INTEGRITY_KEY" = "integrity-test-key" && test "$DATA_ENCRYPTION_KEY" = "encryption-test-key" && test "$SESSION_SIGNING_KEY" = "session-test-key"'
+
       - name: Validate production Compose configuration
         shell: bash
         run: |
@@ -52,6 +68,9 @@ jobs:
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Verify non-root image configuration
+        run: test "$(docker image inspect --format '{{.Config.User}}' suki-backend:ci)" = "10001:10001"
 
       - name: Scan image for known vulnerabilities
         uses: aquasecurity/trivy-action@v0.36.0

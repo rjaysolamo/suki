@@ -1,0 +1,87 @@
+services:
+  database:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: suki
+      MARIADB_USER: suki
+      MARIADB_PASSWORD_FILE: /run/secrets/database_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/database_root_password
+    secrets:
+      - database_password
+      - database_root_password
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    stop_grace_period: 1m
+
+  api:
+    image: ${SUKI_IMAGE:?Set SUKI_IMAGE to an immutable, tested GHCR image digest}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    stop_grace_period: 30s
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      SUKI_INTEGRITY_KEY_FILE: /run/secrets/integrity_key
+      DATA_ENCRYPTION_KEY_FILE: /run/secrets/data_encryption_key
+      SESSION_SIGNING_KEY_FILE: /run/secrets/session_signing_key
+      BIND_ADDR: 0.0.0.0:8080
+      SUKI_MEDIA_DIR: /var/lib/suki/vendor-images
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to the exact public HTTPS origin}
+      COOKIE_SECURE: "true"
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?Set the comma-separated administrator allowlist}
+      RUST_LOG: suki_api=info,tower_http=info
+    secrets:
+      - database_url
+      - integrity_key
+      - data_encryption_key
+      - session_signing_key
+    ports:
+      - "127.0.0.1:${SUKI_API_HOST_PORT:-8080}:8080"
+    volumes:
+      - suki_media:/var/lib/suki/vendor-images
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    networks:
+      - database
+      - egress
+
+secrets:
+  database_password:
+    file: ${SUKI_DB_PASSWORD_FILE:?Set path to the MariaDB application password file}
+  database_root_password:
+    file: ${SUKI_DB_ROOT_PASSWORD_FILE:?Set path to the MariaDB root password file}
+  database_url:
+    file: ${SUKI_DATABASE_URL_FILE:?Set path to the application DATABASE_URL secret file}
+  integrity_key:
+    file: ${SUKI_INTEGRITY_KEY_FILE:?Set path to the integrity key file}
+  data_encryption_key:
+    file: ${SUKI_DATA_ENCRYPTION_KEY_FILE:?Set path to the data encryption key file}
+  session_signing_key:
+    file: ${SUKI_SESSION_SIGNING_KEY_FILE:?Set path to the session signing key file}
+
+volumes:
+  mariadb_data:
+  suki_media:
+
+networks:
+  database:
+    internal: true
+  egress:
+    driver: bridge

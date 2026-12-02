@@ -997,8 +997,7 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
         let photo = app
             .clone()
             .oneshot(Request::get(path).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
+            .await            .unwrap();
         assert_eq!(photo.status(), StatusCode::OK);
         assert_eq!(photo.headers()["content-type"], "image/jpeg");
         assert_eq!(
@@ -1997,8 +1996,7 @@ async fn marketplace_workflow(
         app,
         "PATCH",
         &format!("/api/vendor/goods/{pid}/availability"),
-        vendor,
-        json!({"available":true}),
+        vendor,        json!({"available":true}),
     )
     .await;
     let assign = format!("{path}/assign");
@@ -2449,7 +2447,10 @@ async fn marketplace_workflow(
     )
     .await;
     let customer_detail = ok(app, "GET", &direct, customer, Value::Null).await;
-    assert_eq!(customer_detail["payments"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        customer_detail["payments"].as_array().map(Vec::len),
+        Some(1)
+    );
     for private_field in ["reference", "reference_hash", "verified_by"] {
         assert!(
             customer_detail["payments"][0].get(private_field).is_none(),

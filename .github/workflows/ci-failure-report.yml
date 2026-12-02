@@ -25,12 +25,8 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           {
-            echo "## Suki CI failure"
-            echo
-            echo "- Workflow: `$RUN_NAME`"
-            echo "- Commit: `$HEAD_SHA`"
-            echo "- Run: $RUN_URL"
-            echo
-            echo "No source changes or deployment were attempted automatically."
-            echo "Inspect the failed job logs, fix the root cause on a pull-request branch, and rerun the failed jobs."
+            printf '%s\n' '## Suki CI failure' ''
+            printf '%s\n' "- Workflow: ${RUN_NAME}" "- Commit: ${HEAD_SHA}" "- Run: ${RUN_URL}" ''
+            printf '%s\n' 'No source changes or deployment were attempted automatically.'
+            printf '%s\n' 'Inspect the failed job logs, fix the root cause on a pull-request branch, and rerun the failed jobs.'
           } >> "$GITHUB_STEP_SUMMARY"

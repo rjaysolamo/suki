@@ -424,6 +424,8 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
         "AKIAIOSFODNN7EXAMPLE",
         "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
     )
+    .unwrap()
+    .with_private_bucket("emulate-private")
     .unwrap();
     let admin_email = format!("{}@test.invalid", id());
     let s: App = Arc::new(AppState {
@@ -987,6 +989,104 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
         .write_to(&mut png, image::ImageFormat::Png)
         .unwrap();
     let png = png.into_inner();
+
+    // Private customer product-request photos are stored under a private bucket/key
+    // and can only be downloaded by the owning customer or an administrator.
+    let upload_product_request = |cookie: String, bytes: Vec<u8>| {
+        let app = app.clone();
+        async move {
+            let boundary = "private-product-request-fixture";
+            let mut body = format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\nSynthetic mango request\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"reference.png\"\r\nContent-Type: image/png\r\n\r\n"
+            )
+            .into_bytes();
+            body.extend(bytes);
+            body.extend(format!("\r\n--{boundary}--\r\n").bytes());
+            app.oneshot(
+                Request::post("/api/customer/product-requests")
+                    .header("cookie", cookie)
+                    .header("x-suki-request", "1")
+                    .header("origin", "http://localhost:3000")
+                    .header(
+                        "content-type",
+                        format!("multipart/form-data; boundary={boundary}"),
+                    )
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+        }
+    };
+    let private_upload = upload_product_request(customer.clone(), png.clone()).await;
+    assert_eq!(private_upload.status(), StatusCode::OK);
+    let private_request: Value = serde_json::from_slice(
+        &private_upload.into_body().collect().await.unwrap().to_bytes(),
+    )
+    .unwrap();
+    let request_id = private_request["id"].as_str().unwrap();
+    let private_list = ok(
+        &app,
+        "GET",
+        "/api/customer/product-requests",
+        &customer,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(private_list.as_array().unwrap().len(), 1);
+    let private_photo = private_list[0]["photos"][0].as_str().unwrap();
+    assert_eq!(
+        call(&app, "GET", "/api/customer/product-requests", &other, Value::Null)
+            .await
+            .1
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(
+        call(&app, "GET", private_photo, &other, Value::Null).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(&app, "GET", private_photo, "", Value::Null).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let owner_photo = app
+        .clone()
+        .oneshot(
+            Request::get(private_photo)
+                .header("cookie", customer.clone())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(owner_photo.status(), StatusCode::OK);
+    assert_eq!(owner_photo.headers()["content-type"], "image/jpeg");
+    assert!(!owner_photo.headers().contains_key("cache-control") || owner_photo.headers()["cache-control"] == "private, no-store");
+    let photo_id = private_photo.rsplit('/').next().unwrap();
+    let private_key: String = sqlx::query_scalar(
+        "SELECT object_key FROM customer_product_request_media WHERE id=? AND request_id=?",
+    )
+    .bind(photo_id)
+    .bind(request_id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert!(private_key.starts_with("private/product-requests/"));
+    assert!(!private_key.starts_with("https://"));
+    let admin_photo = app
+        .clone()
+        .oneshot(
+            Request::get(private_photo)
+                .header("cookie", admin.clone())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(admin_photo.status(), StatusCode::OK);
     for cookie in [&customer, &vendor, &courier] {
         let response = upload_photo("/api/upload/avatar".into(), cookie.clone(), png.clone()).await;
         assert_eq!(response.status(), StatusCode::OK);
@@ -1154,6 +1254,54 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
     let created = ok(&app, "POST", "/api/orders", &customer, body.clone()).await;
     let oid = created["id"].as_str().unwrap();
     let path = format!("/api/orders/{oid}");
+
+    // Order evidence remains private to authorized order participants.
+    let evidence_upload =
+        upload_photo(format!("{path}/evidence"), customer.clone(), png.clone()).await;
+    assert_eq!(evidence_upload.status(), StatusCode::OK);
+    let evidence_result: Value = serde_json::from_slice(
+        &evidence_upload.into_body().collect().await.unwrap().to_bytes(),
+    )
+    .unwrap();
+    let evidence_id = evidence_result["id"].as_str().unwrap();
+    let evidence_path = format!("{path}/evidence/{evidence_id}");
+    let evidence_list = ok(
+        &app,
+        "GET",
+        &format!("{path}/evidence"),
+        &customer,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(evidence_list.as_array().unwrap().len(), 1);
+    assert_eq!(
+        call(&app, "GET", &format!("{path}/evidence"), &other, Value::Null)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(&app, "GET", &evidence_path, &other, Value::Null)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(&app, "GET", &evidence_path, "", Value::Null).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let evidence_photo = app
+        .clone()
+        .oneshot(
+            Request::get(&evidence_path)
+                .header("cookie", customer.clone())
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(evidence_photo.status(), StatusCode::OK);
+    assert_eq!(evidence_photo.headers()["content-type"], "image/jpeg");
     let replay = ok(&app, "POST", "/api/orders", &customer, body.clone()).await;
     assert_eq!(created["id"], replay["id"]);
     assert_eq!(replay["replayed"], true);

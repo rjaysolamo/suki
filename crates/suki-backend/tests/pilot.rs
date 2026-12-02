@@ -2464,11 +2464,53 @@ async fn marketplace_workflow(
             .any(|p| p["id"] == evidence["id"]
                 && p["reference_hash"] == suki_shared::crypto::gcash_reference_hash(&reference))
     );
+    let verify_path = format!("/api/payments/{}/verify", evidence["id"].as_str().unwrap());
+    let unassigned_courier = {
+        let (uid, email) = account(app, "rider").await;
+        approve(app, admin, &uid).await;
+        login(app, &email).await
+    };
+    for actor in [customer, vendor, rider, &unassigned_courier] {
+        assert_eq!(
+            call(
+                app,
+                "POST",
+                &verify_path,
+                actor,
+                json!({"approved":true,"received_amount_centavos":58500}),
+            )
+            .await
+            .0,
+            403,
+            "only administrators may verify GCash payments",
+        );
+    }
+    let courier_evidence = ok(
+        app,
+        "GET",
+        &format!("{direct}/payments"),
+        rider,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(courier_evidence.as_array().unwrap().len(), 1);
+    for private_field in ["reference", "reference_hash", "verified_by"] {
+        assert!(courier_evidence[0].get(private_field).is_none());
+    }
+    for actor in [customer, vendor, &unassigned_courier] {
+        assert_eq!(
+            call(app, "GET", &format!("{direct}/payments"), actor, Value::Null)
+                .await
+                .0,
+            403,
+            "only order-authorized administrators and couriers may view payment status",
+        );
+    }
     ok(
         app,
         "POST",
-        &format!("/api/payments/{}/verify", evidence["id"].as_str().unwrap()),
-        rider,
+        &verify_path,
+        admin,
         json!({"approved":true,"received_amount_centavos":58500}),
     )
     .await;

@@ -41,6 +41,13 @@ services:
       SUKI_INTEGRITY_KEY_FILE: /run/secrets/integrity_key
       DATA_ENCRYPTION_KEY_FILE: /run/secrets/data_encryption_key
       SESSION_SIGNING_KEY_FILE: /run/secrets/session_signing_key
+      GOOGLE_MAPS_API_KEY_FILE: /run/secrets/google_maps_api_key
+      R2_ACCESS_KEY_ID_FILE: /run/secrets/r2_access_key_id
+      R2_SECRET_ACCESS_KEY_FILE: /run/secrets/r2_secret_access_key
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?Set the Cloudflare R2 account ID}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:?Set the public R2 bucket name}
+      R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN:?Set the HTTPS public media origin}
+      R2_PRIVATE_BUCKET_NAME: ${R2_PRIVATE_BUCKET_NAME:?Set the private R2 bucket name}
       BIND_ADDR: 0.0.0.0:8080
       SUKI_MEDIA_DIR: /var/lib/suki/vendor-images
       APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to the exact public HTTPS origin}
@@ -52,6 +59,9 @@ services:
       - integrity_key
       - data_encryption_key
       - session_signing_key
+      - google_maps_api_key
+      - r2_access_key_id
+      - r2_secret_access_key
     ports:
       - "127.0.0.1:${SUKI_API_HOST_PORT:-8080}:8080"
     volumes:
@@ -75,6 +85,12 @@ secrets:
     file: ${SUKI_DATA_ENCRYPTION_KEY_FILE:?Set path to the data encryption key file}
   session_signing_key:
     file: ${SUKI_SESSION_SIGNING_KEY_FILE:?Set path to the session signing key file}
+  google_maps_api_key:
+    file: ${SUKI_GOOGLE_MAPS_API_KEY_FILE:?Set path to the Google Maps API key file}
+  r2_access_key_id:
+    file: ${SUKI_R2_ACCESS_KEY_ID_FILE:?Set path to the R2 access key ID file}
+  r2_secret_access_key:
+    file: ${SUKI_R2_SECRET_ACCESS_KEY_FILE:?Set path to the R2 secret access key file}
 
 volumes:
   mariadb_data:

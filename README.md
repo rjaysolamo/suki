@@ -8,7 +8,7 @@ Suki is a Davao City market shopping app. Its Dioxus UI builds for Android and i
 | [suki-backend](crates/suki-backend) | Axum API, SQLx migrations, authorization and order transactions; the binary is named `suki-api` |
 | [suki-shared](crates/suki-shared) | API models, events and exact centavo calculations |
 
-See [Setup](docs/SETUP.md) for development and native builds, [API and operations](crates/suki-backend/README.md) for endpoints and backup procedures, and [Security Requirements](docs/SECURITY_REQUIREMENTS.md) for Suki's confidentiality, integrity, and availability acceptance criteria.
+See [Setup](docs/SETUP.md) for development and native builds, [API and operations](crates/suki-backend/README.md) for endpoints and backup procedures, and [Security Requirements](docs/SECURITY_REQUIREMENTS.md) for Suki's confidentiality, integrity, and availability acceptance criteria. The [P3 Security Readiness Checklist](docs/P3_SECURITY_READINESS.md) tracks regression tests, external review, and production sign-off.
 
 ```sh
 cargo fmt --all -- --check

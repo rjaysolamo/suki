@@ -26,6 +26,7 @@ Use `docker-compose.production.yml` only after setting the values in `.env.produ
    cp .env.production.example .env.production
    umask 077
    mkdir -p .secrets
+   chmod 0700 .secrets
 
    db_password=$(openssl rand -hex 32)
    openssl rand -hex 32 > .secrets/database_root_password
@@ -36,13 +37,15 @@ Use `docker-compose.production.yml` only after setting the values in `.env.produ
    openssl rand -hex 32 > .secrets/integrity_key
    openssl rand -hex 32 > .secrets/data_encryption_key
    openssl rand -hex 32 > .secrets/session_signing_key
-   chmod 0444 .secrets/*
-
    # Create these three files using the credentials from the provider consoles.
    # Do not paste provider credentials into shell history or commit them.
    install -m 0600 /dev/null .secrets/google_maps_api_key
    install -m 0600 /dev/null .secrets/r2_access_key_id
    install -m 0600 /dev/null .secrets/r2_secret_access_key
+
+   # Standalone Compose bind-mounts local secret files; allow container UID 10001 to read.
+   # The parent directory remains inaccessible to other host users.
+   chmod 0444 .secrets/*
    ```
 
 2. Edit `.env.production`:

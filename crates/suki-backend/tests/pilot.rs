@@ -1064,6 +1064,7 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
         .unwrap();
     assert_eq!(owner_photo.status(), StatusCode::OK);
     assert_eq!(owner_photo.headers()["content-type"], "image/jpeg");
+    assert_eq!(owner_photo.headers()["cache-control"], "private, no-store");
     assert!(!owner_photo.headers().contains_key("cache-control") || owner_photo.headers()["cache-control"] == "private, no-store");
     let photo_id = private_photo.rsplit('/').next().unwrap();
     let private_key: String = sqlx::query_scalar(
@@ -1302,6 +1303,7 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
         .unwrap();
     assert_eq!(evidence_photo.status(), StatusCode::OK);
     assert_eq!(evidence_photo.headers()["content-type"], "image/jpeg");
+    assert_eq!(evidence_photo.headers()["cache-control"], "private, no-store");
     let replay = ok(&app, "POST", "/api/orders", &customer, body.clone()).await;
     assert_eq!(created["id"], replay["id"]);
     assert_eq!(replay["replayed"], true);
@@ -1349,6 +1351,21 @@ async fn full_order_and_authorization() -> Result<(), Box<dyn std::error::Error 
     let payid = payment["id"].as_str().unwrap();
     let verify = format!("/api/payments/{payid}/verify");
     assert_eq!(payment["status"], "under_verification");
+    assert_eq!(
+        call(&app, "GET", &format!("{path}/payments"), &courier, Value::Null)
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    let admin_payment_queue = ok(
+        &app,
+        "GET",
+        &format!("{path}/payments"),
+        &admin,
+        Value::Null,
+    )
+    .await;
+    assert!(admin_payment_queue.as_array().unwrap().iter().any(|row| row["id"] == payid));
     // Pending evidence must remain verifiable, even if either role tries to cancel.
     for actor in [&customer, &admin] {
         assert_eq!(
@@ -2612,11 +2629,23 @@ async fn marketplace_workflow(
             .any(|p| p["id"] == evidence["id"]
                 && p["reference_hash"] == suki_shared::crypto::gcash_reference_hash(&reference))
     );
+    assert_eq!(
+        call(
+            app,
+            "POST",
+            &format!("/api/payments/{}/verify", evidence["id"].as_str().unwrap()),
+            rider,
+            json!({"approved":true,"received_amount_centavos":58500}),
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
     ok(
         app,
         "POST",
         &format!("/api/payments/{}/verify", evidence["id"].as_str().unwrap()),
-        rider,
+        admin,
         json!({"approved":true,"received_amount_centavos":58500}),
     )
     .await;

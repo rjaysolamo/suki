@@ -2439,6 +2439,10 @@ async fn marketplace_workflow(
         json!({"courier_id":rider_id}),
     )
     .await;
+    let (unassigned_rider_id, unassigned_rider_email) = account(app, "rider").await;
+    approve(app, admin, &unassigned_rider_id).await;
+    let unassigned_rider = login(app, &unassigned_rider_email).await;
+
     let reference = format!("GCASH-{}", id());
     let evidence = ok(
         app,
@@ -2448,6 +2452,36 @@ async fn marketplace_workflow(
         json!({"reference":reference,"amount_centavos":58500}),
     )
     .await;
+    let payid = evidence["id"].as_str().unwrap();
+    let safe_payments = ok(
+        app,
+        "GET",
+        &format!("{direct}/payments"),
+        rider,
+        Value::Null,
+    )
+    .await;
+    let safe_payment = &safe_payments[0];
+    for private_field in ["reference", "reference_hash", "verified_by"] {
+        assert!(safe_payment.get(private_field).is_none());
+    }
+    let customer_payments = ok(
+        app,
+        "GET",
+        &format!("{direct}/payments"),
+        customer,
+        Value::Null,
+    )
+    .await;
+    assert!(customer_payments[0].get("reference").is_none());
+    for actor in [vendor, unassigned_rider.as_str()] {
+        assert_eq!(
+            call(app, "GET", &format!("{direct}/payments"), actor, Value::Null)
+                .await
+                .0,
+            403
+        );
+    }
     let queue = ok(
         app,
         "GET",
@@ -2462,13 +2496,30 @@ async fn marketplace_workflow(
             .unwrap()
             .iter()
             .any(|p| p["id"] == evidence["id"]
+                && p["reference"] == reference
                 && p["reference_hash"] == suki_shared::crypto::gcash_reference_hash(&reference))
     );
+    let verify_path = format!("/api/payments/{payid}/verify");
+    for actor in [customer, vendor, rider, unassigned_rider.as_str()] {
+        assert_eq!(
+            call(
+                app,
+                "POST",
+                &verify_path,
+                actor,
+                json!({"approved":true,"received_amount_centavos":58500}),
+            )
+            .await
+            .0,
+            403,
+            "non-admin role must not verify GCash payments"
+        );
+    }
     ok(
         app,
         "POST",
-        &format!("/api/payments/{}/verify", evidence["id"].as_str().unwrap()),
-        rider,
+        &verify_path,
+        admin,
         json!({"approved":true,"received_amount_centavos":58500}),
     )
     .await;

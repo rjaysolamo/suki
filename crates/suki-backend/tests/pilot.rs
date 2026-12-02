@@ -2499,9 +2499,15 @@ async fn marketplace_workflow(
     }
     for actor in [customer, vendor, &unassigned_courier] {
         assert_eq!(
-            call(app, "GET", &format!("{direct}/payments"), actor, Value::Null)
-                .await
-                .0,
+            call(
+                app,
+                "GET",
+                &format!("{direct}/payments"),
+                actor,
+                Value::Null
+            )
+            .await
+            .0,
             403,
             "only order-authorized administrators and couriers may view payment status",
         );

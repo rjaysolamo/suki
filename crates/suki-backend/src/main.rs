@@ -1,7 +1,10 @@
 use std::sync::Arc;
 use suki_api::{AppState, router};
 
-fn validate_app_origin(value: Option<String>, production: bool) -> Result<(String, bool), &'static str> {
+fn validate_app_origin(
+    value: Option<String>,
+    production: bool,
+) -> Result<(String, bool), &'static str> {
     let origin = match value {
         Some(value) => value,
         None if !production => "http://localhost:8080".into(),
@@ -24,7 +27,11 @@ fn validate_app_origin(value: Option<String>, production: bool) -> Result<(Strin
     Ok((origin.trim_end_matches('/').to_owned(), local))
 }
 
-fn validate_cookie_security(value: Option<&str>, production: bool, local_origin: bool) -> Result<bool, &'static str> {
+fn validate_cookie_security(
+    value: Option<&str>,
+    production: bool,
+    local_origin: bool,
+) -> Result<bool, &'static str> {
     match value {
         Some("true") => Ok(true),
         Some("false") if !production && local_origin => Ok(false),
@@ -72,8 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|_| "Protected data migration or key validation failed")?;
     suki_api::auth::bootstrap(&db, &admin_emails).await?;
     let production = !cfg!(debug_assertions);
-    let (origin, local_origin) =
-        validate_app_origin(std::env::var("APP_ORIGIN").ok(), production)?;
+    let (origin, local_origin) = validate_app_origin(std::env::var("APP_ORIGIN").ok(), production)?;
     let secure_cookies = validate_cookie_security(
         std::env::var("COOKIE_SECURE").ok().as_deref(),
         production,

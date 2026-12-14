@@ -103,25 +103,20 @@ fn encode_query_param(input: &str) -> String {
     out
 }
 
-fn product_photo(product: &Product) -> String {
+fn product_photo(product: &Product) -> Option<String> {
     if let Some(url) = product.image_url.as_deref()
-        && (url.starts_with("https://") || url.starts_with("http://"))
+        && url.starts_with("https://")
     {
-        return escape_html(url);
+        return Some(escape_html(url));
     }
+
     if product.image.starts_with("https://")
-        || product.image.starts_with("http://")
-        || product.image.starts_with("/assets/images/")
         || product.image.starts_with("/images/vendor/")
     {
-        return escape_html(&product.image);
+        return Some(escape_html(&product.image));
     }
-    match product.category.as_str() {
-        "Fish & Seafood" => "/assets/images/fish.jpg".to_string(),
-        "Fruits" => "/assets/images/mangoes.jpg".to_string(),
-        "Meat & Poultry" => "/assets/images/chicken.jpg".to_string(),
-        _ => "/assets/images/tomatoes.jpg".to_string(),
-    }
+
+    None
 }
 
 fn status_badge_label(status: &str) -> String {
@@ -434,7 +429,14 @@ pub fn render_vendor_portal(view: &VendorPortalView<'_>) -> String {
         let mut cards = String::from(r##"<div class="vendor-grid">"##);
         for product in &filtered_products {
             let pid = product.id;
-            let photo = product_photo(product);
+            let photo_html = match product_photo(product) {
+                            Some(photo) => format!(
+                                r#"{photo_html}"#,
+                                photo = photo,
+                                name = escape_html(&product.name),
+                            ),
+                            None => r#"<div class="vendor-product__no-photo" role="img" aria-label="No vendor photo uploaded">No photo uploaded</div>"#.to_string(),
+                        };
             let avail_badge = if product.available {
                 r##"<span class="vendor-status vendor-status--ok">In stock</span>"##
             } else {
@@ -1053,6 +1055,11 @@ mod tests {
         assert!(!html.contains(".js"));
         assert!(html.contains(r#"<meta name="page-type" content="software">"#));
         assert!(html.contains("Ate Rosa Market Stall"));
+        assert!(html.contains("No photo uploaded"));
+        assert!(!html.contains("/assets/images/fish.jpg"));
+        assert!(!html.contains("/assets/images/mangoes.jpg"));
+        assert!(!html.contains("/assets/images/chicken.jpg"));
+        assert!(!html.contains("/assets/images/tomatoes.jpg"));
         assert!(html.contains("/vendor/payment-profile"));
         assert!(html.contains("/vendor/goods/42/price"));
         assert!(html.contains(r#"value="320.00""#));

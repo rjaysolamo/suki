@@ -103,25 +103,16 @@ fn encode_query_param(input: &str) -> String {
     out
 }
 
-fn product_photo(product: &Product) -> String {
+fn product_photo(product: &Product) -> Option<String> {
     if let Some(url) = product.image_url.as_deref()
-        && (url.starts_with("https://") || url.starts_with("http://"))
+        && (url.starts_with("https://") || url.starts_with("/images/vendor/"))
     {
-        return escape_html(url);
+        return Some(escape_html(url));
     }
-    if product.image.starts_with("https://")
-        || product.image.starts_with("http://")
-        || product.image.starts_with("/assets/images/")
-        || product.image.starts_with("/images/vendor/")
-    {
-        return escape_html(&product.image);
+    if product.image.starts_with("https://") || product.image.starts_with("/images/vendor/") {
+        return Some(escape_html(&product.image));
     }
-    match product.category.as_str() {
-        "Fish & Seafood" => "/assets/images/fish.jpg".to_string(),
-        "Fruits" => "/assets/images/mangoes.jpg".to_string(),
-        "Meat & Poultry" => "/assets/images/chicken.jpg".to_string(),
-        _ => "/assets/images/tomatoes.jpg".to_string(),
-    }
+    None
 }
 
 fn status_badge_label(status: &str) -> String {
@@ -434,7 +425,13 @@ pub fn render_vendor_portal(view: &VendorPortalView<'_>) -> String {
         let mut cards = String::from(r##"<div class="vendor-grid">"##);
         for product in &filtered_products {
             let pid = product.id;
-            let photo = product_photo(product);
+            let photo_markup = match product_photo(product) {
+                Some(url) => format!(
+                    r##"<img src="{url}" alt="{name}" width="400" height="260" loading="lazy" decoding="async">"##,
+                    name = escape_html(&product.name),
+                ),
+                None => r##"<div class="vendor-product__no-photo" role="img" aria-label="No vendor photo uploaded">No photo uploaded</div>"##.to_string(),
+            };
             let avail_badge = if product.available {
                 r##"<span class="vendor-status vendor-status--ok">In stock</span>"##
             } else {
@@ -451,7 +448,7 @@ pub fn render_vendor_portal(view: &VendorPortalView<'_>) -> String {
                 cards,
                 r##"<article class="vendor-product">
                     <div class="vendor-product__media">
-                        <img src="{photo}" alt="{name}" width="400" height="260" loading="lazy" decoding="async">
+                        {photo_markup}
                     </div>
                     <div class="vendor-product__body">
                         <div class="vendor-product__top">
@@ -480,6 +477,7 @@ pub fn render_vendor_portal(view: &VendorPortalView<'_>) -> String {
                     </div>
                 </article>"##,
                 name = escape_html(&product.name),
+                photo_markup = photo_markup,
                 category = escape_html(&product.category),
                 price_peso = escape_html(&peso(product.price_centavos)),
                 unit = escape_html(&product.unit),

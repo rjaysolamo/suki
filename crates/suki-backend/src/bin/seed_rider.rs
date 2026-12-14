@@ -1,7 +1,4 @@
-use argon2::{
-    Algorithm, Argon2, Params, Version,
-    password_hash::PasswordHasher,
-};
+use argon2::{Algorithm, Argon2, Params, Version, password_hash::PasswordHasher};
 use sqlx::MySqlPool;
 use std::time::{SystemTime, UNIX_EPOCH};
 use suki_shared::auth::{ARGON2_ITERATIONS, ARGON2_LANES, ARGON2_MEMORY_KIB};
@@ -15,8 +12,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pool = MySqlPool::connect(&database_url).await?;
 
     let email = std::env::var("SEED_RIDER_EMAIL").unwrap_or_else(|_| "rider@suki.davao".into());
-    let password =
-        std::env::var("SEED_RIDER_PASSWORD").unwrap_or_else(|_| "SukiRider2026!".into());
+    let password = std::env::var("SEED_RIDER_PASSWORD").unwrap_or_else(|_| "SukiRider2026!".into());
     let name = std::env::var("SEED_RIDER_NAME").unwrap_or_else(|_| "Juan Rider".into());
     let phone = std::env::var("SEED_RIDER_PHONE").unwrap_or_else(|_| "+639171234567".into());
 

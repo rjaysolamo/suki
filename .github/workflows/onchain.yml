@@ -27,14 +27,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install pinned Rust toolchain
-        run: rustup show
+      - name: Install Rust 1.90 toolchain for Solana 1.18
+        run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
 
       - name: Check formatting
-        run: cargo fmt --manifest-path onchain/Cargo.toml --all -- --check
+        run: cargo +1.90.0 fmt --manifest-path onchain/Cargo.toml --all -- --check
 
       - name: Run on-chain tests
-        run: cargo test --manifest-path onchain/Cargo.toml --workspace
+        run: cargo +1.90.0 test --manifest-path onchain/Cargo.toml --workspace
 
       - name: Run Clippy
-        run: cargo clippy --manifest-path onchain/Cargo.toml --workspace --all-targets -- -D warnings
+        run: cargo +1.90.0 clippy --manifest-path onchain/Cargo.toml --workspace --all-targets -- -D warnings

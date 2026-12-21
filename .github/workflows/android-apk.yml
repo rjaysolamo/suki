@@ -71,7 +71,7 @@ jobs:
           cp "${apks[0]}" dist/suki-unsigned.apk
           sha256sum dist/suki-unsigned.apk > dist/SHA256SUMS
       - name: Upload unsigned APK
-        uses: actions/upload-artifact@ea4b5bf9e9f2d8aa0ad1f2c7365b2c5b0a6cc165 # v6.0.0
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: suki-android-unsigned-${{ github.sha }}
           path: dist/

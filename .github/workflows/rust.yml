@@ -54,7 +54,7 @@ jobs:
         run: |
           forbidden_web_files="$(git ls-files '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' 'package.json' 'package-lock.json' 'pnpm-lock.yaml' 'yarn.lock' 'tsconfig*.json' 'next.config.*' '.archive/web/**')"
           if [[ -n "$forbidden_web_files" ]]; then
-            printf '%s\n' "$forbidden_web_files"
+            printf '%s\\n' "$forbidden_web_files"
             echo "JavaScript, TypeScript, and Node.js web-app artifacts are not allowed in SUKI." >&2
             exit 1
           fi
@@ -75,12 +75,12 @@ jobs:
         run: |
           set -euo pipefail
           output="$(cargo test -p suki-backend --test db_privileges --locked -- --include-ignored)"
-          printf '%s\n' "$output"
-          if printf '%s\n' "$output" | grep -qE '[1-9][0-9]* ignored'; then
+          printf '%s\\n' "$output"
+          if printf '%s\\n' "$output" | grep -qE '[1-9][0-9]* ignored'; then
             echo "ERROR: Required MariaDB privilege test was unexpectedly ignored or skipped." >&2
             exit 1
           fi
-          printf '%s\n' "$output" | grep -q 'test runtime_identity_is_dml_only_and_migrator_runs_all_migrations ... ok'
+          printf '%s\\n' "$output" | grep -q 'test runtime_identity_is_dml_only_and_migrator_runs_all_migrations ... ok'
       - name: Verify release API URL fails closed
         shell: bash
         run: |
